@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gold Portfolio Manager - Asset Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #1e293b; }
+        .num-font { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+        .label-header { font-size: 9px; font-weight: 900; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; display: block; }
+        
+        .engine-section { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .input-field { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; width: 100%; font-weight: 700; font-size: 13px; transition: all 0.2s; }
+        .input-field:focus { border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+        
+        .fetch-btn { background: #334155; color: white; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; transition: all 0.2s; }
+        .fetch-btn:hover { background: #1e293b; transform: translateY(-1px); }
+        
+        .rate-card { border: 1px solid #e2e8f0; background: #fff; border-radius: 12px; transition: all 0.2s; border-left: 4px solid #4f46e5; }
+        .purity-badge { font-size: 8px; font-weight: 900; padding: 1px 6px; border-radius: 3px; background: #334155; color: #fff; }
+
+        .currency-toggle-wrapper {
+            position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px); padding: 12px 24px; margin-bottom: 24px; border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .analytics-card {
+            background: #0f172a; color: #f8fafc; border-radius: 24px; padding: 24px;
+            display: flex; flex-direction: column; justify-content: space-between; min-height: 140px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .table-controls {
+            background: #1e293b; border-radius: 1.5rem 1.5rem 0 0; padding: 1rem 1.5rem;
+            color: white; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+        }
+        .filter-select {
+            background: #334155; border: 1px solid #475569; border-radius: 10px; padding: 8px 32px 8px 12px;
+            font-size: 11px; font-weight: 800; text-transform: uppercase; color: #f8fafc; cursor: pointer; appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23f8fafc'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 8px center; background-size: 12px;
+        }
+
+        .sell-input {
+            background: #f1f5f9; border: 1px solid #cbd5e1; text-align: right; padding: 2px 6px;
+            border-radius: 4px; font-weight: 700; width: 85px; transition: all 0.2s;
+        }
+        
+        .modal-overlay { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(4px); }
+        .live-indicator { width: 6px; height: 6px; background: #10b981; border-radius: 50%; display: inline-block; margin-right: 4px; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body class="p-0">
+
+    <!-- Currency Toggles -->
+    <div class="currency-toggle-wrapper">
+        <div class="max-w-[1440px] mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div id="view-indicator" class="w-2 h-2 rounded-full bg-slate-900 animate-pulse"></div>
+                <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Live View Currency:</span>
+            </div>
+            <div class="bg-slate-100 p-1 rounded-full flex gap-1 shadow-inner border border-slate-200">
+                <button id="toggle-base" onclick="setViewCurrency('base')" class="px-6 py-2 rounded-full text-[11px] font-black uppercase transition-all">
+                    <span id="label-base-toggle">AED</span>
+                </button>
+                <button id="toggle-comp" onclick="setViewCurrency('comp')" class="px-6 py-2 rounded-full text-[11px] font-black uppercase transition-all">
+                    <span id="label-comp-toggle">INR</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-[1440px] mx-auto px-6 pb-6">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-4xl font-black tracking-tighter uppercase italic text-slate-900">Vault<span class="text-indigo-600">Sync</span></h1>
+                <p class="text-slate-400 font-bold text-[10px] uppercase tracking-widest">Professional Asset Intelligence & Performance Engine</p>
+            </div>
+            <div id="dash-status" class="bg-white px-4 py-2 rounded-full border border-slate-200 text-[10px] font-black text-indigo-600 uppercase flex items-center gap-2 shadow-sm">
+                <span class="live-indicator"></span> Market Stream Active
+            </div>
+        </header>
+
+        <!-- Global Rate Engine -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+            <div class="lg:col-span-3 bg-white border border-slate-200 rounded-[2rem] p-6 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h3 class="font-black text-[10px] uppercase text-slate-400 mb-4 flex items-center gap-2">
+                        <i data-lucide="settings-2" class="w-3 h-3 text-indigo-500"></i> Global Rate Config
+                    </h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="label-header">Sync Date</label>
+                            <input type="date" id="dash-date" class="input-field border-slate-200" onchange="refreshAllDashboardRates()">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="label-header">Base</label>
+                                <select id="dash-base-curr" class="currency-selector input-field" onchange="updateGlobalConfigs()"></select>
+                            </div>
+                            <div>
+                                <label class="label-header">Comp</label>
+                                <select id="dash-comp-curr" class="currency-selector input-field" onchange="updateGlobalConfigs()"></select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="refreshAllDashboardRates(true)" id="btn-dash-refresh" class="mt-6 bg-slate-900 text-white w-full py-4 rounded-2xl font-black text-[10px] uppercase hover:bg-slate-800 transition-all flex items-center justify-center gap-2 shadow-lg">
+                    <i data-lucide="zap" class="w-3 h-3 text-yellow-400"></i> Refresh Global Rates
+                </button>
+            </div>
+
+            <div class="lg:col-span-9 bg-slate-50 border border-slate-200 rounded-[2rem] p-6 shadow-inner">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="dashboard-rates-grid"></div>
+            </div>
+        </div>
+
+        <!-- Portfolio Dashboard -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="analytics-card border-l-4 border-indigo-500">
+                <div>
+                    <label class="label-header">Portfolio Capital</label>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-total-invest" class="num-font text-2xl font-black">0.00</span>
+                        <span class="text-[10px] font-black text-slate-500 active-curr-label">AED</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase"><i data-lucide="landmark" class="w-3 h-3"></i> Total Investment</div>
+            </div>
+            <div class="analytics-card border-l-4 border-amber-500">
+                <div>
+                    <label class="label-header">Current Liquidity</label>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-total-market" class="num-font text-2xl font-black text-amber-400">0.00</span>
+                        <span class="text-[10px] font-black text-slate-500 active-curr-label">AED</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase"><i data-lucide="bar-chart-3" class="w-3 h-3 text-amber-500"></i> Market Valuation</div>
+            </div>
+            <div class="analytics-card border-l-4 border-emerald-500">
+                <div>
+                    <label class="label-header">Unrealized P&L</label>
+                    <div id="stat-net-growth-container" class="flex flex-col">
+                        <span id="stat-net-growth" class="num-font text-2xl font-black">0.00</span>
+                        <span id="stat-net-pct" class="text-[11px] font-black uppercase">0.00% ROI</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase"><i data-lucide="trending-up" class="w-3 h-3 text-emerald-500"></i> Performance Alpha</div>
+            </div>
+            <div class="analytics-card bg-slate-800">
+                <div>
+                    <label class="label-header">Physical Weights</label>
+                    <div id="stat-weight-grid" class="grid grid-cols-2 gap-y-1 gap-x-4"></div>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase"><i data-lucide="database" class="w-3 h-3"></i> Purity Breakdown</div>
+            </div>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="table-controls shadow-lg">
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 bg-slate-700 px-3 py-1.5 rounded-lg">
+                    <i data-lucide="layers" class="w-3 h-3 text-indigo-300"></i>
+                    <span class="text-[10px] font-black uppercase tracking-wider text-white">Inventory Asset Ledger</span>
+                </div>
+                <select id="filter-type" class="filter-select" onchange="renderTable()">
+                    <option value="ALL">All Types</option>
+                    <option value="Jewelry">Jewelry</option>
+                    <option value="Coin">Coin</option>
+                    <option value="Bar">Bar</option>
+                    <option value="Digital">Digital</option>
+                </select>
+                <select id="filter-purity" class="filter-select" onchange="renderTable()">
+                    <option value="ALL">All Purities</option>
+                    <option value="24K">24K Gold</option>
+                    <option value="22K">22K Gold</option>
+                    <option value="21K">21K Gold</option>
+                    <option value="18K">18K Gold</option>
+                </select>
+            </div>
+            <button onclick="openModal()" class="bg-indigo-600 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase flex items-center gap-2 shadow-lg hover:bg-indigo-700 transition-all active:scale-95">
+                <i data-lucide="plus" class="w-4 h-4"></i> Add New Asset
+            </button>
+        </div>
+
+        <div class="bg-white rounded-b-[2.5rem] shadow-xl overflow-hidden border border-slate-200 border-t-0 mb-12">
+            <table class="w-full text-left">
+                <thead class="bg-slate-100 border-b border-slate-200">
+                    <tr>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600">Asset Detail</th>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600">Weight & Purity</th>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600">Making Chg.</th>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600">Tax / VAT</th>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600" id="th-investment">Total Invested (incl. MC, Tax)</th>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600">Market Value</th>
+                        <th class="p-5 text-[10px] font-black uppercase text-slate-600 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-list" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+
+        <!-- Sell Profit Analysis (Liquidation Engine) -->
+        <div class="mb-12">
+            <div class="flex items-center gap-4 mb-6">
+                <div class="bg-emerald-600 text-white p-3 rounded-2xl shadow-lg"><i data-lucide="shopping-bag" class="w-5 h-5"></i></div>
+                <div>
+                    <h2 class="text-2xl font-black uppercase tracking-tight text-slate-900 italic">Liquidation Engine</h2>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Expected Sell Profit Analysis & Deduction Modeling</p>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-slate-200">
+                <table class="w-full text-left">
+                    <thead class="bg-emerald-50 border-b border-emerald-100">
+                        <tr>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800">Asset Detail</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-center">Gross Weight</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-center">Deduction %</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-center">Deduction Val</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-center">Loss (g)</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-center">Net Weight</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-right">Liquidation Val</th>
+                            <th class="p-6 text-[10px] font-black uppercase text-emerald-800 text-right">Net Profit</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sell-analysis-list" class="divide-y divide-emerald-50"></tbody>
+                    <tfoot class="bg-emerald-600 text-white">
+                        <tr>
+                            <td colspan="6" class="p-6 text-[11px] font-black uppercase tracking-widest">Total Portfolio Liquidation Value</td>
+                            <td class="p-6 text-right num-font font-black text-xl" id="total-sell-value">0.00</td>
+                            <td class="p-6 text-right num-font font-black text-xl" id="total-sell-profit">0.00</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Asset Modal -->
+    <div id="asset-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
+        <div class="absolute inset-0 modal-overlay" onclick="closeModal()"></div>
+        <div class="relative bg-white rounded-[3rem] w-full max-w-7xl max-h-[92vh] overflow-y-auto p-10 shadow-2xl border border-slate-200">
+            <div class="flex justify-between items-center mb-8">
+                <h2 id="modal-title" class="text-3xl font-black uppercase tracking-tight italic text-slate-900">Asset Configuration</h2>
+                <button onclick="closeModal()" class="p-3 hover:bg-slate-100 rounded-full"><i data-lucide="x" class="w-6 h-6 text-slate-400"></i></button>
+            </div>
+
+            <form id="asset-form" onsubmit="handleSave(event)">
+                <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    
+                    <!-- 1. Acquisition Specs -->
+                    <div class="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-200">
+                        <div class="flex items-center gap-3 mb-8 border-b pb-4">
+                            <i data-lucide="shopping-cart" class="text-indigo-600"></i>
+                            <h3 class="font-black uppercase text-sm tracking-widest text-slate-800">1. Acquisition Specs</h3>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div><label class="label-header">Date</label><input type="date" id="p-date" required class="input-field" onchange="resetFetches()"></div>
+                            <div><label class="label-header">Item Name</label><input type="text" id="p-name" placeholder="Description..." required class="input-field"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-4 mb-4">
+                            <div><label class="label-header">Type</label><select id="p-type" class="input-field"><option>Jewelry</option><option>Coin</option><option>Bar</option><option>Digital</option></select></div>
+                            <div><label class="label-header">Purity</label><select id="p-purity" class="input-field"><option>24K</option><option>22K</option><option>21K</option><option>18K</option></select></div>
+                            <div><label class="label-header">Weight (g)</label><input type="number" id="p-weight" step="0.001" placeholder="0.000" required class="input-field" oninput="handleBaseGoldChange()"></div>
+                        </div>
+                        <div class="mb-4 p-5 bg-white rounded-2xl border border-slate-200">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="label-header">Gold Rate / Gram</label>
+                                <div class="flex gap-2">
+                                    <select id="p-base-curr" class="currency-selector bg-slate-100 px-2 rounded font-black text-[9px]" onchange="resetFetches()"></select>
+                                    <button type="button" id="btn-fetch-gold-base" onclick="fetchGold('base')" class="fetch-btn">Sync</button>
+                                </div>
+                            </div>
+                            <input type="number" id="p-rate" step="0.01" class="input-field" oninput="handleBaseGoldChange()">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-white p-4 rounded-xl border">
+                                <label class="label-header">Making Charges</label>
+                                <div class="flex gap-2">
+                                    <input type="number" id="p-mc-pct" step="0.01" class="input-field text-xs" placeholder="%" oninput="handleBaseMcChange('pct')">
+                                    <input type="number" id="p-mc-val" step="0.01" class="input-field text-xs" placeholder="Val" oninput="handleBaseMcChange('val')">
+                                </div>
+                            </div>
+                            <div class="bg-white p-4 rounded-xl border">
+                                <label class="label-header">Tax / VAT</label>
+                                <div class="flex gap-2">
+                                    <input type="number" id="p-tax-pct" step="0.01" class="input-field text-xs" placeholder="%" oninput="handleBaseTaxChange('pct')">
+                                    <input type="number" id="p-tax-val" step="0.01" class="input-field text-xs" placeholder="Val" oninput="handleBaseTaxChange('val')">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-6 p-5 bg-slate-900 rounded-2xl shadow-inner flex justify-between items-center">
+                            <span class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Base Total</span>
+                            <span id="res-base-total" class="num-font font-black text-white text-2xl">0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- 2. Comparison Matrix -->
+                    <div class="p-8 bg-indigo-50/50 rounded-[2.5rem] border border-indigo-100">
+                        <div class="flex items-center justify-between mb-8 border-b border-indigo-200 pb-4">
+                            <div class="flex items-center gap-3"><i data-lucide="globe" class="text-indigo-600"></i><h3 class="font-black uppercase text-sm tracking-widest text-slate-800">2. Comparison Matrix</h3></div>
+                            <select id="p-comp-curr" class="currency-selector bg-slate-800 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase" onchange="resetFetches()"></select>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            <!-- Column 1: Historical Conversion -->
+                            <div class="space-y-4">
+                                <div class="text-[10px] font-black uppercase text-indigo-400 tracking-tighter mb-2 italic">Conversion Logic</div>
+                                <div class="bg-white p-4 rounded-xl border border-indigo-100">
+                                    <div class="flex justify-between items-center mb-1"><label class="label-header">Hist. FX Rate</label><button type="button" id="btn-fetch-fx" onclick="fetchHistoricalFX()" class="fetch-btn">Sync</button></div>
+                                    <input type="number" id="p-fx" step="0.0001" class="input-field" oninput="calculateCompare()">
+                                </div>
+                                <div class="bg-white p-4 rounded-xl border border-indigo-100">
+                                    <label class="label-header">Converted Rate/Gram</label>
+                                    <div id="res-conv-rate-gram" class="num-font font-bold text-slate-800 text-sm py-2">0.00</div>
+                                </div>
+                                <div class="bg-white p-4 rounded-xl border border-indigo-100">
+                                    <label class="label-header">Converted Invested Rate</label>
+                                    <div id="res-conv-invested-rate" class="num-font font-bold text-slate-800 text-sm py-2">0.00</div>
+                                </div>
+                            </div>
+
+                            <!-- Column 2: Comparative Acquisition -->
+                            <div class="space-y-4">
+                                <div class="text-[10px] font-black uppercase text-indigo-400 tracking-tighter mb-2 italic">Comparison Market Logic</div>
+                                <div class="bg-white p-4 rounded-xl border border-indigo-100">
+                                    <div class="flex justify-between items-center mb-1"><label class="label-header">Comp. Market Rate</label><button type="button" id="btn-fetch-gold-comp" onclick="fetchGold('comp')" class="fetch-btn">Sync</button></div>
+                                    <input type="number" id="p-comp-rate" step="0.01" class="input-field" oninput="handleMarketGoldChange()">
+                                </div>
+                                <div class="bg-white p-4 rounded-xl border border-indigo-100">
+                                    <label class="label-header">Making Charge</label>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="p-comp-mc-pct" step="0.01" class="input-field text-xs" placeholder="%" oninput="handleCompMcChange('pct')">
+                                        <input type="number" id="p-comp-mc-val" step="0.01" class="input-field text-xs" placeholder="Val" oninput="handleCompMcChange('val')">
+                                    </div>
+                                </div>
+                                <div class="bg-white p-4 rounded-xl border border-indigo-100">
+                                    <label class="label-header">Tax / VAT</label>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="p-comp-tax-pct" step="0.01" class="input-field text-xs" placeholder="%" oninput="handleCompTaxChange('pct')">
+                                        <input type="number" id="p-comp-tax-val" step="0.01" class="input-field text-xs" placeholder="Val" oninput="handleCompTaxChange('val')">
+                                    </div>
+                                </div>
+                                <div class="bg-slate-800 p-4 rounded-xl text-white">
+                                    <label class="label-header text-slate-400">Comp. Invested Value</label>
+                                    <div id="res-comp-conv-total" class="num-font text-lg font-black">0.00</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Delta Row -->
+                        <div class="mt-6 bg-indigo-600 p-6 rounded-[2rem] text-white shadow-xl flex justify-between items-center">
+                            <div>
+                                <span class="text-[9px] font-black uppercase tracking-[0.2em] text-indigo-200">Comparative Delta Valuation</span>
+                                <p class="text-[10px] text-indigo-300 font-bold">Invested Diff (Market Logic - Conversion Logic)</p>
+                            </div>
+                            <div id="res-comp-delta" class="num-font font-black text-3xl">0.00</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-5 mt-10">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-4 rounded-2xl font-black uppercase text-[10px] border-2 border-slate-100 text-slate-500 hover:bg-slate-50 transition-colors">Cancel</button>
+                    <button type="submit" class="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase text-[10px] shadow-lg hover:bg-indigo-700 transition-all active:scale-95">Commit to Vault</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        const CURRENCIES = ["AED", "INR", "MYR", "USD", "SGD", "OMR", "SAR", "KWD", "QAR"];
+        const PURITIES = ["24K", "22K", "21K", "18K"];
+        
+        let inventory = JSON.parse(localStorage.getItem('gold_vault_v6') || '[]');
+        let dashboardRates = JSON.parse(localStorage.getItem('dash_rates_v1') || '{}');
+        let sellDeductions = JSON.parse(localStorage.getItem('sell_deductions_v1') || '{}');
+        let viewCurrency = 'base'; 
+
+        async function init() {
+            populateCurrencies();
+            document.getElementById('dash-date').value = new Date().toISOString().split('T')[0];
+            if (Object.keys(dashboardRates).length <= 2) {
+                document.getElementById('dash-base-curr').value = 'AED';
+                document.getElementById('dash-comp-curr').value = 'INR';
+            } else {
+                if(dashboardRates.baseCurr) document.getElementById('dash-base-curr').value = dashboardRates.baseCurr;
+                if(dashboardRates.compCurr) document.getElementById('dash-comp-curr').value = dashboardRates.compCurr;
+            }
+            updateGlobalConfigs();
+            renderDashboard();
+            renderTable();
+            lucide.createIcons();
+        }
+
+        function populateCurrencies() {
+            document.querySelectorAll('.currency-selector').forEach((select) => {
+                const currentVal = select.value;
+                select.innerHTML = CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join('');
+                if (select.id === 'p-base-curr' && !currentVal) select.value = 'AED';
+                if (select.id === 'p-comp-curr' && !currentVal) select.value = 'INR';
+                if (currentVal && CURRENCIES.includes(currentVal)) select.value = currentVal;
+            });
+        }
+
+        function updateGlobalConfigs() {
+            const base = document.getElementById('dash-base-curr').value;
+            const comp = document.getElementById('dash-comp-curr').value;
+            document.getElementById('label-base-toggle').innerText = base;
+            document.getElementById('label-comp-toggle').innerText = comp;
+            dashboardRates.baseCurr = base;
+            dashboardRates.compCurr = comp;
+            localStorage.setItem('dash_rates_v1', JSON.stringify(dashboardRates));
+            renderDashboard();
+            renderTable();
+        }
+
+        function setViewCurrency(mode) {
+            viewCurrency = mode;
+            const base = document.getElementById('dash-base-curr').value;
+            const comp = document.getElementById('dash-comp-curr').value;
+            const bBtn = document.getElementById('toggle-base');
+            const cBtn = document.getElementById('toggle-comp');
+            if (mode === 'base') {
+                bBtn.className = 'px-6 py-2 rounded-full text-[11px] font-black uppercase bg-indigo-600 text-white shadow-lg';
+                cBtn.className = 'px-6 py-2 rounded-full text-[11px] font-black uppercase text-slate-400 hover:bg-slate-200';
+                document.getElementById('th-investment').innerText = `Total Invested (${base})`;
+            } else {
+                cBtn.className = 'px-6 py-2 rounded-full text-[11px] font-black uppercase bg-amber-600 text-white shadow-lg';
+                bBtn.className = 'px-6 py-2 rounded-full text-[11px] font-black uppercase text-slate-400 hover:bg-slate-200';
+                document.getElementById('th-investment').innerText = `Total Invested (${comp})`;
+            }
+            renderTable();
+        }
+
+        function renderDashboard() {
+            const grid = document.getElementById('dashboard-rates-grid');
+            const baseCurr = document.getElementById('dash-base-curr').value;
+            const compCurr = document.getElementById('dash-comp-curr').value;
+            grid.innerHTML = PURITIES.map(purity => {
+                const baseRate = dashboardRates[`${baseCurr}_${purity}`] || 0;
+                const compRate = dashboardRates[`${compCurr}_${purity}`] || 0;
+                return `
+                    <div class="rate-card p-5 space-y-4">
+                        <span class="purity-badge">${purity}</span>
+                        <div>
+                            <label class="label-header text-[8px]">${baseCurr} / g</label>
+                            <input type="number" value="${baseRate || ''}" onchange="updateDashRate('${baseCurr}', '${purity}', this.value)" class="w-full bg-transparent border-none p-0 num-font font-black text-slate-900 text-lg focus:outline-none">
+                        </div>
+                        <div class="pt-3 border-t border-slate-100">
+                            <label class="label-header text-[8px]">${compCurr} / g</label>
+                            <input type="number" value="${compRate || ''}" onchange="updateDashRate('${compCurr}', '${purity}', this.value)" class="w-full bg-transparent border-none p-0 num-font font-bold text-slate-400 text-xs focus:outline-none">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateDashRate(curr, purity, val) {
+            dashboardRates[`${curr}_${purity}`] = parseFloat(val) || 0;
+            localStorage.setItem('dash_rates_v1', JSON.stringify(dashboardRates));
+            renderTable();
+        }
+
+        async function refreshAllDashboardRates() {
+            const date = document.getElementById('dash-date').value;
+            const baseCurr = document.getElementById('dash-base-curr').value;
+            const compCurr = document.getElementById('dash-comp-curr').value;
+            const btn = document.getElementById('btn-dash-refresh');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="animate-pulse">Syncing...</span>';
+            for (const purity of PURITIES) {
+                const bRate = await robustFetch(`Gold price per gram for ${purity} gold in ${baseCurr} on date ${date}. Numeric value only.`);
+                if (bRate) dashboardRates[`${baseCurr}_${purity}`] = bRate;
+                const cRate = await robustFetch(`Gold price per gram for ${purity} gold in ${compCurr} on date ${date}. Numeric value only.`);
+                if (cRate) dashboardRates[`${compCurr}_${purity}`] = cRate;
+            }
+            localStorage.setItem('dash_rates_v1', JSON.stringify(dashboardRates));
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="zap" class="w-3 h-3 text-yellow-400"></i> Refresh Global Rates';
+            renderDashboard(); renderTable();
+        }
+
+        function renderTable() {
+            const list = document.getElementById('inventory-list');
+            const baseCurr = document.getElementById('dash-base-curr').value;
+            const compCurr = document.getElementById('dash-comp-curr').value;
+            const activeCurrLabel = viewCurrency === 'base' ? baseCurr : compCurr;
+            const filterType = document.getElementById('filter-type').value;
+            const filterPurity = document.getElementById('filter-purity').value;
+
+            let totalInvest = 0, totalMarket = 0;
+            let weightsByPurity = { "24K":0, "22K":0, "21K":0, "18K":0 };
+
+            const filteredData = inventory.filter(item => {
+                const typeMatch = filterType === 'ALL' || item.type === filterType;
+                const purityMatch = filterPurity === 'ALL' || item.purity === filterPurity;
+                return typeMatch && purityMatch;
+            });
+
+            list.innerHTML = filteredData.map(item => {
+                const fx = item.compare.fx || 1;
+                let investment, liveMktValue;
+                if (viewCurrency === 'base') {
+                    investment = item.base.total;
+                    liveMktValue = item.weight * (dashboardRates[`${baseCurr}_${item.purity}`] || 0);
+                } else {
+                    investment = item.base.total * fx;
+                    liveMktValue = item.weight * (dashboardRates[`${compCurr}_${item.purity}`] || 0);
+                }
+                totalInvest += investment;
+                totalMarket += liveMktValue;
+                weightsByPurity[item.purity] += item.weight;
+
+                const gainLoss = liveMktValue - investment;
+                const glColor = gainLoss >= 0 ? 'text-emerald-600' : 'text-rose-600';
+
+                return `
+                <tr class="group hover:bg-slate-50 transition-colors text-[11px]">
+                    <td class="p-5">
+                        <div class="font-black text-slate-800 uppercase">${item.name}</div>
+                        <div class="text-[8px] font-black text-slate-400 uppercase tracking-widest">${item.date}</div>
+                    </td>
+                    <td class="p-5">
+                        <div class="num-font font-black text-[12px]">${item.weight.toFixed(3)}g</div>
+                        <div class="text-[9px] font-black bg-slate-800 text-white inline-block px-1.5 rounded uppercase">${item.purity}</div>
+                    </td>
+                    <td class="p-5">
+                        <div class="num-font font-black text-slate-500">${(viewCurrency === 'base' ? item.base.mcVal : item.base.mcVal * fx).toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+                    </td>
+                    <td class="p-5">
+                        <div class="num-font font-black text-slate-500">${(viewCurrency === 'base' ? item.base.taxVal : item.base.taxVal * fx).toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+                    </td>
+                    <td class="p-5">
+                        <div class="num-font font-black text-indigo-600 text-[12px]">${investment.toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+                    </td>
+                    <td class="p-5">
+                        <div class="num-font font-black text-slate-900 text-[13px]">${liveMktValue.toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+                        <div class="text-[9px] font-black ${glColor} uppercase">${gainLoss >= 0 ? '▲ Profit' : '▼ Loss'} ${Math.abs(gainLoss).toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+                    </td>
+                    <td class="p-5 text-right">
+                        <div class="flex justify-end gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="openModal(${item.id})" class="p-2 hover:text-indigo-600"><i data-lucide="edit-2" class="w-3.5 h-3.5"></i></button>
+                            <button onclick="deleteItem(${item.id})" class="p-2 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+            
+            updateAnalyticsDisplay(totalInvest, totalMarket, weightsByPurity, activeCurrLabel);
+            renderSellAnalysisTable(filteredData, baseCurr, compCurr, activeCurrLabel);
+            lucide.createIcons();
+        }
+
+        function updateAnalyticsDisplay(invest, market, weights, curr) {
+            document.getElementById('stat-total-invest').innerText = invest.toLocaleString(undefined, {minimumFractionDigits:2});
+            document.getElementById('stat-total-market').innerText = market.toLocaleString(undefined, {minimumFractionDigits:2});
+            const growth = market - invest;
+            const pct = invest > 0 ? (growth / invest) * 100 : 0;
+            const colorClass = growth >= 0 ? 'text-emerald-400' : 'text-rose-400';
+            document.getElementById('stat-net-growth').innerText = (growth >= 0 ? '+' : '') + growth.toLocaleString(undefined, {minimumFractionDigits:2});
+            document.getElementById('stat-net-growth').className = `num-font text-2xl font-black ${colorClass}`;
+            document.getElementById('stat-net-pct').innerText = `${pct.toFixed(2)}% Performance ROI`;
+            document.getElementById('stat-net-pct').className = `text-[11px] font-black uppercase ${colorClass}`;
+            document.querySelectorAll('.active-curr-label').forEach(el => el.innerText = curr);
+            document.getElementById('stat-weight-grid').innerHTML = Object.keys(weights).map(purity => `
+                <div class="flex justify-between items-center border-b border-slate-700/50 pb-1">
+                    <span class="text-[8px] font-black text-slate-500 uppercase">${purity}</span>
+                    <span class="num-font text-[10px] font-bold text-white">${weights[purity].toFixed(2)}g</span>
+                </div>
+            `).join('');
+        }
+
+        function renderSellAnalysisTable(data, baseCurr, compCurr, activeCurr) {
+            const list = document.getElementById('sell-analysis-list');
+            let totalValueSum = 0; let totalProfitSum = 0;
+            list.innerHTML = data.map(item => {
+                const deductionPct = sellDeductions[item.id] || 0;
+                const lossWeightVal = item.weight * (deductionPct / 100);
+                const netWeight = item.weight - lossWeightVal;
+                
+                const rateKey = viewCurrency === 'base' ? `${baseCurr}_${item.purity}` : `${compCurr}_${item.purity}`;
+                const mktRate = dashboardRates[rateKey] || 0;
+                
+                const grossValue = item.weight * mktRate;
+                const deductionMoneyVal = grossValue * (deductionPct / 100);
+                const expSellValue = grossValue - deductionMoneyVal;
+                
+                const fx = item.compare.fx || 1;
+                const investment = viewCurrency === 'base' ? item.base.total : (item.base.total * fx);
+                const netSellProfit = expSellValue - investment;
+                const profitColor = netSellProfit >= 0 ? 'text-emerald-600' : 'text-rose-600';
+                
+                totalValueSum += expSellValue; totalProfitSum += netSellProfit;
+                return `
+                    <tr>
+                        <td class="p-6">
+                            <div class="font-black text-slate-800 uppercase text-[11px]">${item.name}</div>
+                            <div class="text-[8px] font-black text-slate-400 uppercase tracking-widest">${item.date}</div>
+                        </td>
+                        <td class="p-6 text-center">
+                            <div class="num-font font-bold text-slate-500 text-xs">${item.weight.toFixed(3)}g</div>
+                            <div class="text-[8px] font-black text-emerald-600 uppercase mt-1 tracking-tighter">${item.purity}</div>
+                        </td>
+                        <td class="p-6 text-center">
+                            <input type="number" step="0.01" value="${deductionPct}" oninput="updateSellDeduction(${item.id}, this.value, 'pct')" class="sell-input">
+                        </td>
+                        <td class="p-6 text-center">
+                            <input type="number" step="0.01" value="${deductionMoneyVal.toFixed(2)}" oninput="updateSellDeduction(${item.id}, this.value, 'money')" class="sell-input">
+                        </td>
+                        <td class="p-6 text-center num-font font-bold text-rose-500 text-xs italic">-${lossWeightVal.toFixed(3)}g</td>
+                        <td class="p-6 text-center num-font font-black text-emerald-900 text-sm">${netWeight.toFixed(3)}g</td>
+                        <td class="p-6 text-right"><div class="num-font font-black text-slate-900 text-[13px]">${expSellValue.toLocaleString(undefined, {minimumFractionDigits:2})}</div></td>
+                        <td class="p-6 text-right"><div class="num-font font-black ${profitColor} text-[13px]">${(netSellProfit >= 0 ? '+' : '')}${netSellProfit.toLocaleString(undefined, {minimumFractionDigits:2})}</div></td>
+                    </tr>`;
+            }).join('');
+            document.getElementById('total-sell-value').innerText = totalValueSum.toLocaleString(undefined, {minimumFractionDigits:2});
+            document.getElementById('total-sell-profit').innerText = (totalProfitSum >= 0 ? '+' : '') + totalProfitSum.toLocaleString(undefined, {minimumFractionDigits:2});
+        }
+
+        function updateSellDeduction(id, val, mode) {
+            const item = inventory.find(i => i.id === id);
+            if (!item) return;
+            const inputVal = parseFloat(val) || 0;
+            const baseCurr = document.getElementById('dash-base-curr').value;
+            const compCurr = document.getElementById('dash-comp-curr').value;
+            const rateKey = viewCurrency === 'base' ? `${baseCurr}_${item.purity}` : `${compCurr}_${item.purity}`;
+            const mktRate = dashboardRates[rateKey] || 0;
+            const grossValue = item.weight * mktRate;
+
+            if (mode === 'pct') {
+                sellDeductions[id] = inputVal;
+            } else if (mode === 'money') {
+                if (grossValue > 0) sellDeductions[id] = (inputVal / grossValue) * 100;
+                else sellDeductions[id] = 0;
+            }
+            localStorage.setItem('sell_deductions_v1', JSON.stringify(sellDeductions));
+            renderTable();
+        }
+
+        function openModal(editId = null) {
+            document.getElementById('asset-form').reset();
+            const idInput = document.getElementById('edit-id'); idInput.value = editId || "";
+            if (editId) {
+                const asset = inventory.find(a => a.id == editId);
+                if (asset) fillForm(asset);
+            } else {
+                document.getElementById('p-date').value = new Date().toISOString().split('T')[0];
+                populateCurrencies(); 
+            }
+            document.getElementById('asset-modal').classList.replace('hidden', 'flex');
+        }
+
+        function fillForm(asset) {
+            document.getElementById('p-date').value = asset.date;
+            document.getElementById('p-name').value = asset.name;
+            document.getElementById('p-type').value = asset.type;
+            document.getElementById('p-purity').value = asset.purity;
+            document.getElementById('p-weight').value = asset.weight;
+            document.getElementById('p-base-curr').value = asset.base.curr;
+            document.getElementById('p-rate').value = asset.base.rate;
+            document.getElementById('p-mc-pct').value = asset.base.mcPct;
+            document.getElementById('p-mc-val').value = asset.base.mcVal;
+            document.getElementById('p-tax-pct').value = asset.base.taxPct;
+            document.getElementById('p-tax-val').value = asset.base.taxVal;
+            document.getElementById('p-comp-curr').value = asset.compare.curr;
+            document.getElementById('p-fx').value = asset.compare.fx;
+            document.getElementById('p-comp-rate').value = asset.compare.mktRate;
+            
+            if(asset.compare.mcPct) document.getElementById('p-comp-mc-pct').value = asset.compare.mcPct;
+            if(asset.compare.mcVal) document.getElementById('p-comp-mc-val').value = asset.compare.mcVal;
+            if(asset.compare.taxPct) document.getElementById('p-comp-tax-pct').value = asset.compare.taxPct;
+            if(asset.compare.taxVal) document.getElementById('p-comp-tax-val').value = asset.compare.taxVal;
+            
+            calculateBase();
+        }
+
+        function closeModal() { document.getElementById('asset-modal').classList.replace('flex', 'hidden'); }
+
+        function resetFetches() { calculateCompare(); }
+
+        function handleBaseGoldChange() { calculateBase(); }
+        
+        function handleBaseMcChange(trig) {
+            const w = parseFloat(document.getElementById('p-weight').value) || 0;
+            const r = parseFloat(document.getElementById('p-rate').value) || 0;
+            const b = w * r;
+            if (trig === 'pct') {
+                const p = parseFloat(document.getElementById('p-mc-pct').value) || 0;
+                document.getElementById('p-mc-val').value = (b * (p/100)).toFixed(2);
+            } else {
+                const v = parseFloat(document.getElementById('p-mc-val').value) || 0;
+                if (b > 0) document.getElementById('p-mc-pct').value = ((v / b) * 100).toFixed(2);
+            }
+            calculateBase();
+        }
+        
+        function handleBaseTaxChange(trig) {
+            const w = parseFloat(document.getElementById('p-weight').value) || 0;
+            const r = parseFloat(document.getElementById('p-rate').value) || 0;
+            const b = w * r;
+            const m = parseFloat(document.getElementById('p-mc-val').value) || 0;
+            const t = b + m;
+            if (trig === 'pct') {
+                const p = parseFloat(document.getElementById('p-tax-pct').value) || 0;
+                document.getElementById('p-tax-val').value = (t * (p/100)).toFixed(2);
+            } else {
+                const v = parseFloat(document.getElementById('p-tax-val').value) || 0;
+                if (t > 0) document.getElementById('p-tax-pct').value = ((v / t) * 100).toFixed(2);
+            }
+            calculateBase();
+        }
+
+        function handleCompMcChange(trig) {
+            const w = parseFloat(document.getElementById('p-weight').value) || 0;
+            const r = parseFloat(document.getElementById('p-comp-rate').value) || 0;
+            const b = w * r;
+            if (trig === 'pct') {
+                const p = parseFloat(document.getElementById('p-comp-mc-pct').value) || 0;
+                document.getElementById('p-comp-mc-val').value = (b * (p/100)).toFixed(2);
+            } else {
+                const v = parseFloat(document.getElementById('p-comp-mc-val').value) || 0;
+                if (b > 0) document.getElementById('p-mc-pct').value = ((v / b) * 100).toFixed(2);
+            }
+            calculateCompare();
+        }
+        
+        function handleCompTaxChange(trig) {
+            const w = parseFloat(document.getElementById('p-weight').value) || 0;
+            const r = parseFloat(document.getElementById('p-comp-rate').value) || 0;
+            const b = w * r;
+            const m = parseFloat(document.getElementById('p-comp-mc-val').value) || 0;
+            const t = b + m;
+            if (trig === 'pct') {
+                const p = parseFloat(document.getElementById('p-comp-tax-pct').value) || 0;
+                document.getElementById('p-comp-tax-val').value = (t * (p/100)).toFixed(2);
+            } else {
+                const v = parseFloat(document.getElementById('p-comp-tax-val').value) || 0;
+                if (t > 0) document.getElementById('p-comp-tax-pct').value = ((v / t) * 100).toFixed(2);
+            }
+            calculateCompare();
+        }
+
+        function calculateBase() {
+            const w = parseFloat(document.getElementById('p-weight').value) || 0;
+            const r = parseFloat(document.getElementById('p-rate').value) || 0;
+            const m = parseFloat(document.getElementById('p-mc-val').value) || 0;
+            const t = parseFloat(document.getElementById('p-tax-val').value) || 0;
+            const tot = (w * r) + m + t;
+            document.getElementById('res-base-total').innerText = tot.toLocaleString(undefined, {minimumFractionDigits:2});
+            calculateCompare();
+        }
+
+        function handleMarketGoldChange() { 
+            handleCompMcChange('pct');
+            handleCompTaxChange('pct');
+            calculateCompare(); 
+        }
+
+        function calculateCompare() {
+            const w = parseFloat(document.getElementById('p-weight').value) || 0;
+            const baseRate = parseFloat(document.getElementById('p-rate').value) || 0;
+            const baseTotal = parseFloat(document.getElementById('res-base-total').innerText.replace(/,/g, '')) || 0;
+            const fx = parseFloat(document.getElementById('p-fx').value) || 1;
+            
+            const convRate = baseRate * fx;
+            const convOverallInvestedValue = baseTotal * fx;
+            
+            document.getElementById('res-conv-invested-rate').innerText = convOverallInvestedValue.toLocaleString(undefined, {minimumFractionDigits:2});
+            document.getElementById('res-conv-rate-gram').innerText = convRate.toLocaleString(undefined, {minimumFractionDigits:2});
+            
+            const mktR = parseFloat(document.getElementById('p-comp-rate').value) || 0;
+            const compMcVal = parseFloat(document.getElementById('p-comp-mc-val').value) || 0;
+            const compTaxVal = parseFloat(document.getElementById('p-comp-tax-val').value) || 0;
+            const compOverallInvestedValue = (w * mktR) + compMcVal + compTaxVal;
+            document.getElementById('res-comp-conv-total').innerText = compOverallInvestedValue.toLocaleString(undefined, {minimumFractionDigits:2});
+            
+            const delta = compOverallInvestedValue - convOverallInvestedValue;
+            const deltaEl = document.getElementById('res-comp-delta');
+            deltaEl.innerText = (delta >= 0 ? '+' : '') + delta.toLocaleString(undefined, {minimumFractionDigits:2});
+            deltaEl.className = delta >= 0 ? 'num-font font-black text-3xl text-emerald-300' : 'num-font font-black text-3xl text-rose-300';
+        }
+
+        async function robustFetch(prompt) {
+            let retries = 5;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ "google_search": {} }] } )
+                    });
+                    const data = await response.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    const matches = text.replace(/,/g, '').match(/\d+\.?\d*/);
+                    if (matches) return parseFloat(matches[0]);
+                } catch (e) { await new Promise(r => setTimeout(r, [1000, 2000, 4000, 8000, 16000][i])); }
+            }
+            return null;
+        }
+
+        async function fetchGold(type) {
+            const date = document.getElementById('p-date').value, purity = document.getElementById('p-purity').value;
+            const curr = (type === 'base') ? document.getElementById('p-base-curr').value : document.getElementById('p-comp-curr').value;
+            const btn = document.getElementById(type === 'base' ? 'btn-fetch-gold-base' : 'btn-fetch-gold-comp');
+            btn.disabled = true; btn.innerText = 'Syncing...';
+            const val = await robustFetch(`Gold price per gram for ${purity} gold in ${curr} on date ${date}. Numeric only.`);
+            if (val) {
+                document.getElementById(type === 'base' ? 'p-rate' : 'p-comp-rate').value = val;
+                type === 'base' ? calculateBase() : calculateCompare();
+            }
+            btn.disabled = false; btn.innerText = "Sync";
+        }
+
+        async function fetchHistoricalFX() {
+            const date = document.getElementById('p-date').value, base = document.getElementById('p-base-curr').value, comp = document.getElementById('p-comp-curr').value;
+            const btn = document.getElementById('btn-fetch-fx');
+            btn.disabled = true; btn.innerText = 'Syncing...';
+            const val = await robustFetch(`Exchange rate for 1 ${base} to ${comp} on ${date}. Numeric only.`);
+            if (val) { document.getElementById('p-fx').value = val; calculateCompare(); }
+            btn.disabled = false; btn.innerText = "Sync";
+        }
+
+        function handleSave(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-id').value;
+            const data = {
+                id: editId ? parseInt(editId) : Date.now(),
+                date: document.getElementById('p-date').value,
+                name: document.getElementById('p-name').value,
+                type: document.getElementById('p-type').value,
+                purity: document.getElementById('p-purity').value,
+                weight: parseFloat(document.getElementById('p-weight').value),
+                base: {
+                    curr: document.getElementById('p-base-curr').value,
+                    rate: parseFloat(document.getElementById('p-rate').value),
+                    mcPct: parseFloat(document.getElementById('p-mc-pct').value) || 0,
+                    mcVal: parseFloat(document.getElementById('p-mc-val').value) || 0,
+                    taxPct: parseFloat(document.getElementById('p-tax-pct').value) || 0,
+                    taxVal: parseFloat(document.getElementById('p-tax-val').value) || 0,
+                    total: parseFloat(document.getElementById('res-base-total').innerText.replace(/,/g, ''))
+                },
+                compare: {
+                    curr: document.getElementById('p-comp-curr').value,
+                    fx: parseFloat(document.getElementById('p-fx').value) || 1,
+                    mktRate: parseFloat(document.getElementById('p-comp-rate').value),
+                    mcPct: parseFloat(document.getElementById('p-comp-mc-pct').value) || 0,
+                    mcVal: parseFloat(document.getElementById('p-comp-mc-val').value) || 0,
+                    taxPct: parseFloat(document.getElementById('p-comp-tax-pct').value) || 0,
+                    taxVal: parseFloat(document.getElementById('p-comp-tax-val').value) || 0,
+                    total: parseFloat(document.getElementById('res-comp-conv-total').innerText.replace(/,/g, ''))
+                }
+            };
+            if (editId) {
+                const idx = inventory.findIndex(a => a.id == editId);
+                inventory[idx] = data;
+            } else { inventory.push(data); }
+            localStorage.setItem('gold_vault_v6', JSON.stringify(inventory));
+            closeModal(); renderTable();
+        }
+
+        function deleteItem(id) {
+            inventory = inventory.filter(i => i.id !== id);
+            localStorage.setItem('gold_vault_v6', JSON.stringify(inventory));
+            renderTable();
+        }
+        window.onload = init;
+    </script>
+</body>
+</html>
